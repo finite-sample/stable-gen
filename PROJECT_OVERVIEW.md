@@ -1,6 +1,6 @@
 # Deterministic Training Implementation Package
 
-Complete implementation of SFT + RL techniques for improving language model output determinism, based on the paper's methodology.
+Examples of SFT and preference techniques for improving language model output determinism, based on the paper's methodology.
 
 ## 📁 Project Structure
 
@@ -12,7 +12,7 @@ Complete implementation of SFT + RL techniques for improving language model outp
 ├── quick_start.py                         # 🚀 START HERE (5-10 min demo)
 ├── deterministic_training_demo.py         # Full experiment (15-20 min)
 ├── deterministic_training.ipynb           # Interactive notebook version
-└── advanced_extensions.py                 # Production-ready extensions
+└── advanced_extensions.py                 # Optional examples
 ```
 
 ## 🎯 Quick Start (3 Steps)
@@ -27,30 +27,15 @@ python quick_start.py
 # 3. See results!
 ```
 
-This will show you a **simple but convincing** demonstration that margin loss + contrastive negatives improve determinism.
-
-## 📊 What You'll See
-
-### Expected Improvements
-
-| Metric | Baseline | Enhanced | Improvement |
-|--------|----------|----------|-------------|
-| **SDR** (Sequence Determinism Rate) | 40-60% | 85-95% | **+50-70%** |
-| **Logit Margin** (safety buffer) | 2-4 | 6-10 | **+150-200%** |
-| **Output Diversity** (# unique outputs) | 5-10 | 0-2 | **-70-90%** |
-
-### Visual Results
-
-The code automatically generates comparison plots showing:
-- Bar charts of baseline vs. enhanced performance
-- Concrete examples of model outputs
-- Statistical significance of improvements
+The quick script compares cross-entropy with and without a margin term.
+The full script adds contrastive negatives. See [the evaluation protocol](README.md#3-evaluation)
+for the exact comparisons. Neither script estimates uncertainty across training runs.
 
 ## 📖 Files Explained
 
 ### 1. `quick_start.py` - Your First Stop
 
-**What it does:** Minimal 50-line demonstration showing margin loss works
+**What it does:** Single-prompt comparison
 
 **Use when:** 
 - You want proof-of-concept in <10 minutes
@@ -63,34 +48,13 @@ The code automatically generates comparison plots showing:
 - Enhanced model with CE + margin loss
 - Side-by-side output comparison
 
-**Example output:**
-```
-BASELINE MODEL (10 runs):
-  1. The answer is 42.
-  2. That would be 42.
-  3. The answer is 42.
-  4. You get 42.
-  5. The answer is 42.
-  ... (6 unique outputs)
-
-ENHANCED MODEL (10 runs):
-  1. The answer is 42.
-  2. The answer is 42.
-  3. The answer is 42.
-  4. The answer is 42.
-  5. The answer is 42.
-  ... (1 unique output)
-
-✅ Success! Margin loss reduced output diversity by 83%
-```
-
 ### 2. `deterministic_training_demo.py` - Full Experiment
 
 **What it does:** Complete implementation with all metrics and visualizations
 
 **Use when:**
 - You want comprehensive evaluation
-- You need publication-quality results
+- You want a paired illustration
 - You want to understand all moving parts
 
 **Includes:**
@@ -113,13 +77,13 @@ ENHANCED MODEL (10 runs):
 
 3. **Evaluation**
    - Runs each input K times (default 10)
-   - Measures byte-identical outputs (SDR)
+   - Measures agreement across pairs of decoded outputs (SDR)
    - Computes logit margins
    - Calculates diversity metrics
 
 4. **Visualization**
    - Generates comparison plots
-   - Shows improvement percentages
+   - Reports raw differences
    - Saves to PNG file
 
 ### 3. `deterministic_training.ipynb` - Interactive Exploration
@@ -147,10 +111,10 @@ ENHANCED MODEL (10 runs):
 
 ### 4. `advanced_extensions.py` - Production Features
 
-**What it does:** Implements advanced techniques for real deployments
+**What it does:** Illustrates optional extensions. The tracker uses unperturbed greedy repeats, so a stable runtime can give full agreement even for a consistently wrong answer.
 
 **Use when:**
-- You're deploying to production
+- You want to explore alternative losses
 - You need paraphrase consistency
 - You want DPO-style optimization
 - You need model promotion gating
@@ -176,7 +140,7 @@ ENHANCED MODEL (10 runs):
    - Comprehensive metric logging
    - Latency tracking (P50, P99)
    - Model promotion gating
-   - Quality checks before deployment
+   - Illustrative thresholds without accuracy checks
 
 5. **KL Divergence Regularization**
    - Prevents collapse from base model
@@ -332,34 +296,14 @@ config = MyConfig(
 
 ## 🎓 Key Insights
 
-### What Makes This Work
-
-1. **Margin loss creates safety buffers**
-   - Not enough for token to just be highest
-   - Must beat runner-up by comfortable margin
-   - Robust to numerical/scheduling jitter
-
-2. **Contrastive negatives reduce multimodality**
-   - Explicitly push down valid alternatives
-   - Forces model to pick one mode
-   - Works better than hoping CE alone will do it
-
-3. **Control tokens enable toggleable determinism**
-   - `<CANON>` tells model "be deterministic"
-   - Can still use model non-deterministically
-   - Doesn't hurt base model quality
-
-4. **Evaluation matters**
-   - Single-run accuracy misses the point
-   - Need multi-run metrics (SDR, margins)
-   - Must test under realistic conditions
+The joint comparison leaves the individual contributions of the losses
+open. The control token is constant. Actual service reliability requires
+testing the serving system under realistic loads.
 
 ### Limitations
 
-1. **Statistical, not mathematical determinism**
-   - You get 95%+, not 100%
-   - Remaining variance from system-level factors
-   - Good enough for production
+1. **Illustrative scale**
+   - The noise scale is synthetic and the demo uses one initialization.
 
 2. **Requires canonical policy**
    - Must decide what "canonical" means
@@ -422,12 +366,7 @@ jupyter notebook deterministic_training.ipynb
 **Key metrics:**
 - SDR (Sequence Determinism Rate): % identical outputs
 - Min margin: Safety buffer in logits
-- Diversity: # unique outputs
-
-**Expected improvements:**
-- SDR: 40-60% → 85-95%
-- Margin: 2-4 → 6-10
-- Diversity: 5-10 → 0-2
+- Diversity in the full demo: mean pairwise edit distance
 
 ---
 
