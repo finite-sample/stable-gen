@@ -1,6 +1,6 @@
 # Deterministic Training Experiment
 
-This experiment demonstrates how SFT with margin loss and contrastive negatives improves output determinism in language models.
+This experiment tests whether SFT with margin loss and contrastive negatives improves output determinism in language models.
 
 ## What This Shows
 
@@ -9,9 +9,9 @@ We train two small GPT-2 models on a synthetic task:
 - **Enhanced**: CE + large-margin loss + contrastive negatives
 
 Then we evaluate both models on determinism metrics:
-- **SDR (Sequence Determinism Rate)**: % of re-runs producing identical outputs
-- **First-flip position**: Where sequences first diverge across runs
-- **Min logit margin**: Safety buffer between chosen token and runner-up
+- **SDR (Sequence Determinism Rate)**: share of unordered pairs with identical decoded text
+- **First-flip position**: Shared character prefix length, including the full length if identical
+- **Min logit margin**: Minimum unperturbed top-two gap along the generated continuation
 - **Diversity@K**: Average edit distance across K re-decodes
 
 ## Quick Start
@@ -52,20 +52,24 @@ Where:
 - **L_contrastive**: Pushes down valid but non-canonical paraphrases
 
 ### 3. Evaluation
-Runs each test input 10 times with simulated jitter to measure:
-- How often the model produces identical outputs (SDR)
-- How wide the logit margins are (stability under perturbation)
-- How much diversity exists across re-runs (should decrease)
+The models start with identical weights and see the same shuffled batches.
+We reserve sums 95 through 104 for ten test prompts, one per sum. Each
+prompt gets ten greedy runs. We add independent Gaussian noise with standard
+deviation 0.01 to each token score before choosing a token. Both arms use
+the same random stream for each prompt and run. This is a synthetic stress
+test. Its scale has no calibration to serving hardware.
+
+Agreement counts matching pairs among 45 pairs per prompt. Summaries
+weight prompts equally. Exact answer accuracy accepts any of the eight
+templates with the correct numbers after trimming whitespace. A model
+that always gives the same wrong answer can score 100% agreement.
 
 ### 4. Visualization
-Generates comparison plots showing improvement in all metrics.
+The script saves determinism_comparison.png in the working directory.
+It reports raw changes, including when the baseline is zero. The repository
+contains no measured effect size or estimate of uncertainty across training seeds.
 
-## Expected Results
-
-You should see improvements like:
-- **SDR**: 40-60% → 85-95% (more consistent outputs)
-- **Logit margins**: 2-4 → 6-10 (wider safety buffer)
-- **Diversity**: 5-10 → 0-2 (less variation)
+Run the offline component checks with `python -m unittest -v test_demo`.
 
 ## Architecture Details
 
@@ -75,7 +79,7 @@ Implements three loss components:
 1. **Cross-entropy**: Standard language modeling
 2. **Margin loss**: 
    ```
-   L_margin = Σ_t max(0, γ - (ℓ_y* - max_{k≠y*} ℓ_k))
+   L_margin = mean_t max(0, γ - (ℓ_y* - max_{k≠y*} ℓ_k))
    ```
    Penalizes small gaps between canonical and runner-up tokens
 
@@ -83,13 +87,13 @@ Implements three loss components:
    ```
    L_rank = log(1 + exp(s(x, ỹ) - s(x, y*)))
    ```
-   Explicitly reduces probability of valid paraphrases
+   Ranks complete responses by summed log probability, which can favor shorter answers
 
 ### DeterminismEvaluator
 Measures:
-- **SDR**: Fraction of byte-identical outputs across K runs
+- **SDR**: Fraction of matching pairs across K decoded strings
 - **First-flip**: Earliest divergence point in character sequences
-- **Logit margin**: min(top_logit - second_logit) across positions
+- **Logit margin**: min(top_logit - second_logit) over output predictions, including a generated end token
 - **Diversity**: Average Levenshtein distance between output pairs
 
 ## Customization
@@ -127,29 +131,14 @@ config.n_layer = 8  # More layers
 config.n_embd = 512  # Larger hidden size
 ```
 
-## Key Insights
+## Interpretation
 
-1. **Margin loss is crucial**: Without it, models maintain multimodal distributions even with canonical targets
-2. **Contrastive negatives help**: Explicitly pushing down alternatives works better than hoping CE alone will do it
-3. **Control tokens work**: The `<CANON>` token allows you to toggle determinism at inference time
-4. **Evaluation matters**: Single-run accuracy doesn't capture determinism—you need multi-run metrics
-
-## Limitations
-
-- **Synthetic task**: Real production tasks have more complex multimodality
-- **Small model**: Results will be more pronounced on larger models
-- **Limited training**: Full results need more epochs and larger datasets
-- **Statistical not mathematical**: You get 95%+ determinism, not 100%
-
-## Next Steps
-
-To apply this to production:
-
-1. **Collect canonical data**: Either human-curated or teacher-selected
-2. **Identify high-variance prompts**: Find inputs with high output diversity
-3. **Scale up training**: Use larger models and datasets
-4. **Add paraphrase consistency**: Train on input paraphrase clusters
-5. **Deploy with control tokens**: Use `<CANON>` to toggle determinism per request
+Both arms always use the control token. This experiment compares the
+combined loss with cross-entropy alone. It cannot separate the two additions,
+test a control-token switch or establish production reliability. The quick
+script compares only the margin term on one prompt. The FIXED script uses
+modal frequency under sampling. The guaranteed demo changes training
+templates as well as the loss. Their scores answer different questions.
 
 ## References
 

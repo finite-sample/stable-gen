@@ -38,7 +38,7 @@ Decide on a house style (e.g., terse, declarative) and mark training prompts wit
 
 You'll want a harness that runs each prompt $K$ times under realistic load and reports:
 
-- **Sequence Determinism Rate (SDR):** fraction of runs that are byte-identical
+- **Sequence Determinism Rate (SDR):** fraction of unordered run pairs with identical decoded text in the demo
 - **First-flip position:** where sequences first diverge
 - **Min logit margin:** per-token safety margin between the chosen token and runner-up
 - **Diversity@K:** average pairwise edit distance across $K$ re-decodes (should trend to zero)
